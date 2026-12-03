@@ -4,7 +4,18 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Поиск оборудования по адресу</title>
-  <script src="xlsx.full.min.js"></script>
+<!-- Локальная библиотека (положите xlsx.full.min.js рядом с index.html).
+     Если файла нет — сработает fallback на CDN. -->
+<script src="xlsx.full.min.js" onerror="loadXlsxFallback()"></script>
+<script>
+  function loadXlsxFallback(){
+    if (window.XLSX) return;
+    var s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+    s.onload = function(){ if (typeof bootApp === 'function') bootApp(); };
+    document.head.appendChild(s);
+  }
+</script>
 <style>
   :root{
     --bg:#f4f6f9; --card:#fff; --border:#dfe3e8; --text:#1f2933;
@@ -94,7 +105,6 @@
   .loading{background:#eef4ff;border:1px solid #c7d7fe;color:#1e40af;
        padding:12px 14px;border-radius:10px;margin-bottom:14px;font-size:14px}
 
-  /* Модальное окно «Внести изменения» */
   .modal-backdrop{
     position:fixed;inset:0;background:rgba(15,23,42,.55);
     display:none;align-items:flex-start;justify-content:center;
@@ -196,7 +206,6 @@
       <label for="f-access">Доступ к оборудованию</label>
       <textarea id="f-access" name="access" placeholder="например: Ключи у жильцов"></textarea>
 
-      <!-- НОВОЕ ПОЛЕ: Комментарий -->
       <label for="f-comment">Комментарий</label>
       <textarea id="f-comment" name="comment" placeholder="Дополнительная информация (необязательно)"></textarea>
 
@@ -206,8 +215,7 @@
       </div>
       <div id="form-msg" class="form-msg"></div>
       <div class="note">
-        Поля со звёздочкой обязательны. Если что-то не нужно менять — оставьте пустым.
-        Должно быть заполнено хотя бы одно поле, кроме адреса.
+        Поля со звёздочкой обязательны. Должно быть заполнено хотя бы одно поле, кроме адреса.
       </div>
     </form>
   </div>
@@ -221,6 +229,8 @@ const EXCEL_FILE = 'data.xlsx';
 const TG_PROXY_URL = 'https://tgproxy.1234567waka-waka.workers.dev';
 
 let RECORDS = [];
+let APP_STARTED = false;
+
 const $q       = document.getElementById('q');
 const $btn     = document.getElementById('btn');
 const $status  = document.getElementById('status');
@@ -228,10 +238,23 @@ const $results = document.getElementById('results');
 const $error   = document.getElementById('error');
 const $loading = document.getElementById('loading');
 
-/* ---------- Загрузка Excel ---------- */
+/* ============================================================
+   СТАРТ ПРИЛОЖЕНИЯ
+   ============================================================ */
+function bootApp(){
+  if (APP_STARTED) return;
+  if (typeof XLSX === 'undefined'){
+    setTimeout(bootApp, 150);
+    return;
+  }
+  APP_STARTED = true;
+  init();
+}
+window.addEventListener('load', bootApp);
+
 (async function init(){
   try {
-    const res = await fetch(EXCEL_FILE, { cache: 'no-store' });
+    const res = await fetch(EXCEL_FILE, { cache: 'default' });
     if (!res.ok) throw new Error('HTTP ' + res.status + ' — файл «' + EXCEL_FILE + '» не найден.');
     const buf = await res.arrayBuffer();
     const wb = XLSX.read(buf, { type: 'array', cellDates: true, cellStyles: true });
@@ -435,6 +458,12 @@ function extractSheet(name, ws){
   });
 }
 
+/* ============================================================
+   КЛЮЧЕВОЕ ИСПРАВЛЕНИЕ
+   Каждое вхождение оборудования в одном расположении — отдельная строка.
+   Если в Excel две строки SNR-S2960-24G в «2 П · Подв», то будет две
+   строки в блоке. Если № одинаковый/пустой — обе строки это покажут.
+   ============================================================ */
 function ensureBlock(rec, loc){
   let b = rec.blocks.find(x => x.loc === loc);
   if (!b){ b = { loc, items: [] }; rec.blocks.push(b); }
@@ -442,8 +471,7 @@ function ensureBlock(rec, loc){
 }
 function addEquip(rec, loc, equip, comm){
   const b = ensureBlock(rec, loc);
-  if (!b.items.some(it => it.equip === equip && it.comm === comm))
-    b.items.push({ equip, comm });
+  b.items.push({ equip, comm });   // ← всегда добавляем новую строку
 }
 function pushUnique(arr, v){
   v = String(v ?? '').trim();
@@ -607,7 +635,6 @@ $btnCancel.addEventListener('click', closeModal);
 $backdrop.addEventListener('click', e => { if (e.target === $backdrop) closeModal(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 
-/* Отправка формы в Telegram через Worker */
 $form.addEventListener('submit', async (e) => {
   e.preventDefault();
 
@@ -622,17 +649,15 @@ $form.addEventListener('submit', async (e) => {
     comment: document.getElementById('f-comment').value.trim(),
   };
 
-  // Обязателен адрес
   if (!data.addr){
     showFormMsg('err', 'Укажите адрес.');
     return;
   }
 
-  // Если заполнен ТОЛЬКО адрес — не отправляем
   const hasOther = data.loc || data.tv || data.sw || data.comm ||
                    data.box || data.access || data.comment;
   if (!hasOther){
-    showFormMsg('err', 'Заполните хотя бы одно поле, кроме адреса (расположение, оборудование, №, ящики, доступ или комментарий).');
+    showFormMsg('err', 'Заполните хотя бы одно поле, кроме адреса.');
     return;
   }
 
