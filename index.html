@@ -4,8 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Поиск оборудования по адресу</title>
-<!-- Локальная библиотека (положите xlsx.full.min.js рядом с index.html).
-     Если файла нет — сработает fallback на CDN. -->
 <script src="xlsx.full.min.js" onerror="loadXlsxFallback()"></script>
 <script>
   function loadXlsxFallback(){
@@ -24,6 +22,7 @@
     --new:#047857; --new-bg:#ecfdf5;
     --old:#b45309; --old-bg:#fffbeb;
     --demo:#b91c1c; --demo-bg:#fef2f2; --demo-border:#fecaca;
+    --unknown:#6b7280; --unknown-bg:#f3f4f6; --unknown-border:#d1d5db;
   }
   *{box-sizing:border-box}
   body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
@@ -32,15 +31,11 @@
   header h1{margin:0;font-size:20px;font-weight:600}
   header p{margin:4px 0 0;font-size:13px;color:#cbd5e1}
   .wrap{max-width:1100px;margin:0 auto;padding:20px 24px 60px}
-
   .topbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
   .topbar .searchbar{flex:1;min-width:260px;margin:0}
-  .btn-edit{
-    padding:12px 18px;font-size:15px;border:0;border-radius:10px;
-    background:#0f766e;color:#fff;cursor:pointer;font-weight:600;white-space:nowrap;
-  }
+  .btn-edit{padding:12px 18px;font-size:15px;border:0;border-radius:10px;
+    background:#0f766e;color:#fff;cursor:pointer;font-weight:600;white-space:nowrap;}
   .btn-edit:hover{background:#0e7490}
-
   .searchbar{display:flex;gap:10px;flex-wrap:wrap}
   .searchbar input{flex:1;min-width:200px;padding:12px 14px;font-size:16px;
        border:1px solid var(--border);border-radius:10px;background:#fff;outline:none}
@@ -50,11 +45,9 @@
        background:var(--accent);color:#fff;cursor:pointer;font-weight:600}
   .searchbar button:disabled{background:#9db8f0;cursor:not-allowed}
   .searchbar button:hover:not(:disabled){background:#1d4ed8}
-
   .hint{font-size:13px;color:var(--muted);margin-bottom:14px}
   .status{font-size:14px;color:var(--muted);margin:10px 0 16px}
   .status b{color:var(--text)}
-
   .card{background:var(--card);border:1px solid var(--border);border-radius:12px;
         padding:16px 18px;margin-bottom:16px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
   .card h3{margin:0 0 2px;font-size:17px;color:var(--accent)}
@@ -65,15 +58,11 @@
   .card.demounted h3{color:#7f1d1d;text-decoration:line-through;
         text-decoration-color:rgba(185,28,28,.5);text-decoration-thickness:2px}
   .card.demounted .loc-block{opacity:.85;filter:grayscale(.4)}
-
-  .demo-badge{
-    display:inline-flex;align-items:center;gap:6px;
+  .demo-badge{display:inline-flex;align-items:center;gap:6px;
     padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;
     background:var(--demo-bg);color:var(--demo);border:1px solid var(--demo-border);
-    text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;
-  }
+    text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;}
   .demo-badge::before{content:"⛔";font-size:13px}
-
   .loc-block{background:var(--loc-bg);border:1px solid var(--loc-border);
        border-radius:10px;padding:10px 12px;margin-bottom:10px}
   .loc-block:last-child{margin-bottom:0}
@@ -89,43 +78,36 @@
   .extra{margin-top:8px;font-size:13px;color:#374151}
   .extra .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.04em;
        color:var(--muted);margin-bottom:1px}
-
-  .access-new, .access-old{
-    display:inline-block;padding:2px 8px;border-radius:6px;font-size:11px;
-    font-weight:700;letter-spacing:.03em;margin-right:6px;text-transform:uppercase;
-    vertical-align:middle;
-  }
+  .access-new, .access-old{display:inline-block;padding:2px 8px;border-radius:6px;font-size:11px;
+    font-weight:700;letter-spacing:.03em;margin-right:6px;text-transform:uppercase;vertical-align:middle;}
   .access-new{background:var(--new-bg);color:var(--new);border:1px solid #a7f3d0}
   .access-old{background:var(--old-bg);color:var(--old);border:1px solid #fde68a}
-
+  /* НОВОЕ: неизвестный доступ */
+  .access-unknown{
+    display:inline-block;padding:2px 8px;border-radius:6px;font-size:12px;
+    font-weight:600;background:var(--unknown-bg);color:var(--unknown);
+    border:1px solid var(--unknown-border);font-style:italic;
+  }
   .no-results{padding:24px;text-align:center;color:var(--muted);background:#fff;
        border:1px dashed var(--border);border-radius:12px}
   .err{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;
        padding:12px 14px;border-radius:10px;margin-bottom:14px;font-size:14px}
   .loading{background:#eef4ff;border:1px solid #c7d7fe;color:#1e40af;
        padding:12px 14px;border-radius:10px;margin-bottom:14px;font-size:14px}
-
-  .modal-backdrop{
-    position:fixed;inset:0;background:rgba(15,23,42,.55);
+  .modal-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.55);
     display:none;align-items:flex-start;justify-content:center;
-    padding:24px;z-index:1000;overflow-y:auto;
-  }
+    padding:24px;z-index:1000;overflow-y:auto;}
   .modal-backdrop.open{display:flex}
-  .modal{
-    background:#fff;border-radius:14px;max-width:640px;width:100%;
-    padding:22px 24px;box-shadow:0 20px 40px rgba(0,0,0,.25);
-    margin-top:40px;
-  }
+  .modal{background:#fff;border-radius:14px;max-width:640px;width:100%;
+    padding:22px 24px;box-shadow:0 20px 40px rgba(0,0,0,.25);margin-top:40px;}
   .modal h2{margin:0 0 4px;font-size:19px;color:#0f172a}
   .modal .sub{font-size:13px;color:var(--muted);margin-bottom:16px}
   .modal label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px}
   .modal input[type=text], .modal textarea{
     width:100%;padding:10px 12px;font-size:14px;border:1px solid var(--border);
-    border-radius:8px;font-family:inherit;outline:none;background:#fff;
-  }
+    border-radius:8px;font-family:inherit;outline:none;background:#fff;}
   .modal input[type=text]:focus, .modal textarea:focus{
-    border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);
-  }
+    border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);}
   .modal textarea{min-height:70px;resize:vertical}
   .modal .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   .modal .actions{display:flex;gap:10px;justify-content:flex-end;margin-top:20px;flex-wrap:wrap}
@@ -140,11 +122,7 @@
   .modal .form-msg{font-size:13px;margin-top:12px;padding:10px 12px;border-radius:8px;display:none}
   .modal .form-msg.ok{display:block;background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0}
   .modal .form-msg.err{display:block;background:#fef2f2;color:#991b1b;border:1px solid #fecaca}
-
-  @media (max-width:600px){
-    .wrap{padding:14px}
-    .modal .row2{grid-template-columns:1fr}
-  }
+  @media (max-width:600px){ .wrap{padding:14px} .modal .row2{grid-template-columns:1fr} }
 </style>
 </head>
 <body>
@@ -152,11 +130,9 @@
   <h1>Поиск оборудования по адресу</h1>
   <p>Данные читаются из Excel-файла рядом с этой страницей</p>
 </header>
-
 <div class="wrap">
   <div id="loading" class="loading">Загрузка файла Excel…</div>
   <div id="error" class="err" style="display:none"></div>
-
   <div class="topbar">
     <div class="searchbar">
       <input id="q" type="search" placeholder="Введите адрес: Гагарина 18, Поповича 7…" disabled autocomplete="off">
@@ -164,7 +140,6 @@
     </div>
     <button id="btn-edit" class="btn-edit" title="Внести изменения по адресу">✏️ Внести изменения</button>
   </div>
-
   <div class="hint">
     Поиск нечувствителен к регистру, «ё», точкам/запятым, а также к путанице
     кириллицы и латиницы (А/A, В/B, С/C и т.п.).
@@ -173,50 +148,33 @@
   <div id="results"></div>
 </div>
 
-<!-- Модальное окно «Внести изменения» -->
 <div id="modal-backdrop" class="modal-backdrop" aria-hidden="true">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <h2 id="modal-title">Внести изменения</h2>
     <div class="sub">Заявка будет отправлена в Telegram ответственному.</div>
-
     <form id="edit-form" autocomplete="off">
       <label for="f-addr">Адрес *</label>
       <input id="f-addr" name="addr" type="text" required placeholder="например: Гагарина 18/3">
-
       <label for="f-loc">Расположение оборудования</label>
       <input id="f-loc" name="loc" type="text" placeholder="например: 2 П · Черд">
-
       <div class="row2">
-        <div>
-          <label for="f-tv">ТВ</label>
-          <input id="f-tv" name="tv" type="text" placeholder="например: BA203U">
-        </div>
-        <div>
-          <label for="f-sw">Коммутатор</label>
-          <input id="f-sw" name="sw" type="text" placeholder="например: SNR-S2960-24G">
-        </div>
+        <div><label for="f-tv">ТВ</label><input id="f-tv" name="tv" type="text" placeholder="например: BA203U"></div>
+        <div><label for="f-sw">Коммутатор</label><input id="f-sw" name="sw" type="text" placeholder="например: SNR-S2960-24G"></div>
       </div>
-
       <label for="f-comm">№ коммутатора <span style="font-weight:400;color:var(--muted)">(для указанного выше коммутатора)</span></label>
       <input id="f-comm" name="comm" type="text" placeholder="например: 229">
-
       <label for="f-box">Ящики Ethernet</label>
       <input id="f-box" name="box" type="text" placeholder="например: 3">
-
       <label for="f-access">Доступ к оборудованию</label>
       <textarea id="f-access" name="access" placeholder="например: Ключи у жильцов"></textarea>
-
       <label for="f-comment">Комментарий</label>
       <textarea id="f-comment" name="comment" placeholder="Дополнительная информация (необязательно)"></textarea>
-
       <div class="actions">
         <button type="button" id="btn-cancel" class="btn-cancel">Отмена</button>
         <button type="submit" id="btn-send" class="btn-send">Отправить</button>
       </div>
       <div id="form-msg" class="form-msg"></div>
-      <div class="note">
-        Поля со звёздочкой обязательны. Должно быть заполнено хотя бы одно поле, кроме адреса.
-      </div>
+      <div class="note">Поля со звёздочкой обязательны. Должно быть заполнено хотя бы одно поле, кроме адреса.</div>
     </form>
   </div>
 </div>
@@ -238,15 +196,9 @@ const $results = document.getElementById('results');
 const $error   = document.getElementById('error');
 const $loading = document.getElementById('loading');
 
-/* ============================================================
-   СТАРТ ПРИЛОЖЕНИЯ
-   ============================================================ */
 function bootApp(){
   if (APP_STARTED) return;
-  if (typeof XLSX === 'undefined'){
-    setTimeout(bootApp, 150);
-    return;
-  }
+  if (typeof XLSX === 'undefined'){ setTimeout(bootApp, 150); return; }
   APP_STARTED = true;
   init();
 }
@@ -258,14 +210,10 @@ window.addEventListener('load', bootApp);
     if (!res.ok) throw new Error('HTTP ' + res.status + ' — файл «' + EXCEL_FILE + '» не найден.');
     const buf = await res.arrayBuffer();
     const wb = XLSX.read(buf, { type: 'array', cellDates: true, cellStyles: true });
-
     RECORDS = buildRecords(wb);
     if (RECORDS.length === 0) throw new Error('В файле не найдено ни одной записи с адресом.');
-
     $loading.style.display = 'none';
-    $q.disabled = false;
-    $btn.disabled = false;
-    $q.focus();
+    $q.disabled = false; $btn.disabled = false; $q.focus();
     $status.innerHTML = 'Загружено записей: <b>' + RECORDS.length + '</b> из ' +
                         wb.SheetNames.length + ' листов';
   } catch (err) {
@@ -283,40 +231,32 @@ function parseColor(v){
   if (!v) return null;
   let s = String(v).trim().toLowerCase();
   let m = s.match(/^#?([0-9a-f]{6})$/);
-  if (m){
-    const hex = m[1];
-    return { r: parseInt(hex.slice(0,2),16), g: parseInt(hex.slice(2,4),16), b: parseInt(hex.slice(4,6),16) };
-  }
+  if (m){ const hex=m[1]; return {r:parseInt(hex.slice(0,2),16),g:parseInt(hex.slice(2,4),16),b:parseInt(hex.slice(4,6),16)}; }
   m = s.match(/^#?([0-9a-f]{3})$/);
-  if (m){
-    const h = m[1];
-    return { r: parseInt(h[0]+h[0],16), g: parseInt(h[1]+h[1],16), b: parseInt(h[2]+h[2],16) };
-  }
+  if (m){ const h=m[1]; return {r:parseInt(h[0]+h[0],16),g:parseInt(h[1]+h[1],16),b:parseInt(h[2]+h[2],16)}; }
   m = s.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
-  if (m) return { r:+m[1], g:+m[2], b:+m[3] };
+  if (m) return {r:+m[1],g:+m[2],b:+m[3]};
   return null;
 }
 function isReddish(rgb){
   if (!rgb) return false;
-  const {r,g,b} = rgb;
-  if (r > 150 && g < 100 && b < 100) return true;
-  if (r > 200 && g < 210 && b < 210 && (r - g) > 40 && (r - b) > 40) return true;
-  if (r > 120 && (r - g) > 50 && (r - b) > 50) return true;
+  const {r,g,b}=rgb;
+  if (r>150 && g<100 && b<100) return true;
+  if (r>200 && g<210 && b<210 && (r-g)>40 && (r-b)>40) return true;
+  if (r>120 && (r-g)>50 && (r-b)>50) return true;
   return false;
 }
-function getCellFill(ws, r, c){
+function getCellFill(ws,r,c){
   if (!ws || !ws['!ref']) return null;
-  const cell = ws[XLSX.utils.encode_cell({ r, c })];
+  const cell = ws[XLSX.utils.encode_cell({r,c})];
   if (!cell || !cell.s) return null;
   const s = cell.s;
-  const candidates = [s.fgColor, s.bgColor, s.fill && s.fill.fgColor, s.fill && s.fill.bgColor].filter(Boolean);
-  for (const col of candidates){
+  const cands = [s.fgColor, s.bgColor, s.fill && s.fill.fgColor, s.fill && s.fill.bgColor].filter(Boolean);
+  for (const col of cands){
     if (typeof col === 'object'){
-      if (col.rgb) { const rgb = parseColor(col.rgb); if (rgb) return rgb; }
+      if (col.rgb){ const rgb=parseColor(col.rgb); if (rgb) return rgb; }
       if (col.theme !== undefined) continue;
-    } else if (typeof col === 'string'){
-      const rgb = parseColor(col); if (rgb) return rgb;
-    }
+    } else if (typeof col === 'string'){ const rgb=parseColor(col); if (rgb) return rgb; }
   }
   return null;
 }
@@ -327,67 +267,84 @@ function getCellFill(ws, r, c){
 function sheetToRows(ws){
   return XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false });
 }
-
 function detectColumns(rows){
   const KEYS = {
-    addr:   ['улица', 'адрес'],
-    loc:    ['раположение', 'расположение'],
-    equip:  ['оборудование', 'оборуд'],
-    eth:    ['ethernet', 'ящики'],
+    addr:  ['улица','адрес'],
+    loc:   ['раположение','расположение'],
+    equip: ['оборудование','оборуд'],
+    eth:   ['ethernet','ящики'],
   };
-  let best = { idx: -1, score: 0, header: [] };
-  for (let i = 0; i < Math.min(10, rows.length); i++){
-    const header = rows[i].map(v => String(v).toLowerCase().trim());
-    let score = 0;
-    for (const k of Object.keys(KEYS)){
-      if (header.some(h => KEYS[k].some(kw => h.includes(kw)))) score++;
-    }
-    if (header.some(h => h.includes('улица') || h.includes('адрес'))) score += 2;
-    if (score > best.score) best = { idx: i, score, header };
+  let best = { idx:-1, score:0, header:[] };
+  for (let i=0;i<Math.min(10,rows.length);i++){
+    const header = rows[i].map(v=>String(v).toLowerCase().trim());
+    let score=0;
+    for (const k of Object.keys(KEYS))
+      if (header.some(h=>KEYS[k].some(kw=>h.includes(kw)))) score++;
+    if (header.some(h=>h.includes('улица')||h.includes('адрес'))) score+=2;
+    if (score>best.score) best={idx:i,score,header};
   }
-  if (best.idx === -1){
-    best.idx = 0;
-    best.header = (rows[0] || []).map(v => String(v).toLowerCase().trim());
-  }
-  const header = best.header;
-  const find = (kwList) => header.findIndex(h => kwList.some(kw => h.includes(kw)));
+  if (best.idx===-1){ best.idx=0; best.header=(rows[0]||[]).map(v=>String(v).toLowerCase().trim()); }
+  const header=best.header;
+  const find=(kwList)=>header.findIndex(h=>kwList.some(kw=>h.includes(kw)));
 
-  const locIdxes = [];
-  header.forEach((h, i) => {
-    if (h.includes('раположение') || h.includes('расположение')) locIdxes.push(i);
-  });
+  const locIdxes=[];
+  header.forEach((h,i)=>{ if (h.includes('раположение')||h.includes('расположение')) locIdxes.push(i); });
 
-  const colEquip = find(KEYS.equip);
-  let colComm = -1;
-  if (colEquip >= 0 && colEquip + 1 < header.length) colComm = colEquip + 1;
-  else colComm = find(['коммутатор', '№ ком', 'инв']);
+  const colEquip=find(KEYS.equip);
+  let colComm=-1;
+  if (colEquip>=0 && colEquip+1<header.length) colComm=colEquip+1;
+  else colComm=find(['коммутатор','№ ком','инв']);
 
-  const accessIdxes = [];
-  header.forEach((h, i) => {
-    if (h.includes('доступ')) accessIdxes.push({ idx: i, header: h });
-  });
-  let colAccessNew = -1, colAccessOld = -1, colAccessPlain = -1;
-  if (accessIdxes.length === 1) colAccessPlain = accessIdxes[0].idx;
-  else if (accessIdxes.length >= 2){
+  const accessIdxes=[];
+  header.forEach((h,i)=>{ if (h.includes('доступ')) accessIdxes.push({idx:i,header:h}); });
+  let colAccessNew=-1, colAccessOld=-1, colAccessPlain=-1;
+  if (accessIdxes.length===1) colAccessPlain=accessIdxes[0].idx;
+  else if (accessIdxes.length>=2){
     for (const a of accessIdxes){
-      if (a.header.includes('верный')){ if (colAccessNew < 0) colAccessNew = a.idx; }
-      else { if (colAccessOld < 0) colAccessOld = a.idx; }
+      if (a.header.includes('верный')){ if (colAccessNew<0) colAccessNew=a.idx; }
+      else { if (colAccessOld<0) colAccessOld=a.idx; }
     }
-    if (colAccessNew < 0 && colAccessOld < 0){
-      colAccessOld = accessIdxes[0].idx;
-      colAccessNew = accessIdxes[1].idx;
+    if (colAccessNew<0 && colAccessOld<0){
+      colAccessOld=accessIdxes[0].idx; colAccessNew=accessIdxes[1].idx;
     }
   }
-
   return {
     headerIdx: best.idx,
-    colAddr:   find(KEYS.addr),
-    colLoc1:   locIdxes[0] ?? -1,
-    colLoc2:   locIdxes[1] ?? -1,
+    colAddr: find(KEYS.addr),
+    colLoc1: locIdxes[0] ?? -1,
+    colLoc2: locIdxes[1] ?? -1,
     colEquip, colComm,
-    colEth:    find(KEYS.eth),
+    colEth: find(KEYS.eth),
     colAccessNew, colAccessOld, colAccessPlain,
   };
+}
+
+/* ============================================================
+   НОВОЕ: доступ привязывается к расположению (блоку)
+   ============================================================ */
+function ensureBlock(rec, loc){
+  let b = rec.blocks.find(x => x.loc === loc);
+  if (!b){ b = { loc, items: [], accessNewParts: [], accessOldParts: [], accessPlainParts: [] }; rec.blocks.push(b); }
+  return b;
+}
+function addEquip(rec, loc, equip, comm){
+  const b = ensureBlock(rec, loc);
+  b.items.push({ equip, comm });
+  return b;
+}
+function pushUnique(arr, v){
+  v = String(v ?? '').trim();
+  if (v && !arr.includes(v)) arr.push(v);
+}
+
+/* Записать доступ в блок (или в последний блок, если в строке нет своего расположения) */
+function attachAccess(rec, block, kind, val){
+  if (!val) return;
+  const b = block || rec.blocks[rec.blocks.length - 1];
+  if (!b) return;
+  if (kind === 'new')   pushUnique(b.accessNewParts, val);
+  if (kind === 'old')   pushUnique(b.accessOldParts, val);
+  if (kind === 'plain') pushUnique(b.accessPlainParts, val);
 }
 
 function extractSheet(name, ws){
@@ -421,6 +378,7 @@ function extractSheet(name, ws){
       current = {
         addr, sheet: name, demounted: isReddish(fill),
         blocks: [], ethParts: [],
+        // общий доступ адреса (для листов, где одна строка = один адрес)
         accessNewParts: [], accessOldParts: [], accessPlainParts: [],
       };
       out.push(current);
@@ -431,21 +389,37 @@ function extractSheet(name, ws){
     if (loc) currentLoc = loc;
     const targetLoc = loc || currentLoc;
 
+    // Оборудование/коммутатор -> блок расположения
+    let block = null;
     if (equip || comm){
-      addEquip(current, targetLoc || 'Расположение не указано', equip, comm);
+      block = addEquip(current, targetLoc || 'Расположение не указано', equip, comm);
     } else if (targetLoc){
-      ensureBlock(current, targetLoc);
+      block = ensureBlock(current, targetLoc);
+    }
+
+    // Доступ привязываем к этому же блоку; если блока нет — к общему доступу адреса
+    if (block){
+      attachAccess(current, block, 'new',   accessNew);
+      attachAccess(current, block, 'old',   accessOld);
+      attachAccess(current, block, 'plain', accessPlain);
+    } else {
+      if (accessNew)   pushUnique(current.accessNewParts,   accessNew);
+      if (accessOld)   pushUnique(current.accessOldParts,   accessOld);
+      if (accessPlain) pushUnique(current.accessPlainParts, accessPlain);
     }
 
     if (eth) pushUnique(current.ethParts, eth);
-    if (accessNew)   pushUnique(current.accessNewParts,   accessNew);
-    if (accessOld)   pushUnique(current.accessOldParts,   accessOld);
-    if (accessPlain) pushUnique(current.accessPlainParts, accessPlain);
   }
 
   return out.map(r => {
     const blocks = r.blocks
-      .map(b => ({ loc: b.loc, items: b.items.filter(it => it.equip || it.comm) }))
+      .map(b => ({
+        loc: b.loc,
+        items: b.items.filter(it => it.equip || it.comm),
+        accessNew: b.accessNewParts.join('; '),
+        accessOld: b.accessOldParts.join('; '),
+        accessPlain: b.accessPlainParts.join('; '),
+      }))
       .filter(b => b.items.length > 0);
     return {
       addr: r.addr, sheet: r.sheet, demounted: r.demounted,
@@ -456,26 +430,6 @@ function extractSheet(name, ws){
       accessPlain: r.accessPlainParts.join('; '),
     };
   });
-}
-
-/* ============================================================
-   КЛЮЧЕВОЕ ИСПРАВЛЕНИЕ
-   Каждое вхождение оборудования в одном расположении — отдельная строка.
-   Если в Excel две строки SNR-S2960-24G в «2 П · Подв», то будет две
-   строки в блоке. Если № одинаковый/пустой — обе строки это покажут.
-   ============================================================ */
-function ensureBlock(rec, loc){
-  let b = rec.blocks.find(x => x.loc === loc);
-  if (!b){ b = { loc, items: [] }; rec.blocks.push(b); }
-  return b;
-}
-function addEquip(rec, loc, equip, comm){
-  const b = ensureBlock(rec, loc);
-  b.items.push({ equip, comm });   // ← всегда добавляем новую строку
-}
-function pushUnique(arr, v){
-  v = String(v ?? '').trim();
-  if (v && !arr.includes(v)) arr.push(v);
 }
 
 function buildRecords(wb){
@@ -490,14 +444,13 @@ function buildRecords(wb){
 }
 
 /* ============================================================
-   ПОИСК: кириллица ↔ латиница
+   ПОИСК
    ============================================================ */
 const HOMOGLYPHS = {
   'а':'a','в':'b','с':'c','е':'e','н':'h','к':'k','м':'m',
   'о':'o','р':'p','т':'t','х':'x','у':'y','і':'i','ј':'j',
   'ѕ':'s','ԁ':'d','ɡ':'g','ӏ':'l','ո':'n','ս':'u','ѵ':'v','ԝ':'w',
 };
-
 function norm(s){
   let t = String(s || '').toLowerCase().replace(/ё/g,'е');
   let out = '';
@@ -510,7 +463,6 @@ function norm(s){
     .replace(/\s+/g,' ')
     .trim();
 }
-
 function search(query){
   const nq = norm(query);
   if(!nq) return [];
@@ -519,11 +471,10 @@ function search(query){
     const na = norm(rec.addr);
     return tokens.every(t => na.includes(t));
   }).sort((a,b) => {
-    const na = norm(a.addr), nb = norm(b.addr);
-    const exactA = na === nq ? 0 : 1;
-    const exactB = nb === nq ? 0 : 1;
-    if(exactA !== exactB) return exactA - exactB;
-    return a.addr.localeCompare(b.addr, 'ru');
+    const na=norm(a.addr), nb=norm(b.addr);
+    const exactA = na===nq?0:1, exactB = nb===nq?0:1;
+    if(exactA!==exactB) return exactA-exactB;
+    return a.addr.localeCompare(b.addr,'ru');
   });
 }
 
@@ -536,32 +487,48 @@ function esc(s){
   }[c]));
 }
 
+function accessBadge(kind){
+  if (kind === 'new') return '<span class="access-new">новый</span>';
+  if (kind === 'old') return '<span class="access-old">старый</span>';
+  return '';
+}
+
+/* Отрисовка доступа: если пусто — «Доступ неизвестен» */
+function renderAccessInline(newV, oldV, plainV){
+  if (newV || oldV){
+    let html = '';
+    if (newV) html += accessBadge('new') + esc(newV);
+    if (oldV) html += (html ? '<br>' : '') + accessBadge('old') + esc(oldV);
+    return html;
+  }
+  if (plainV) return esc(plainV);
+  return '<span class="access-unknown">Доступ неизвестен</span>';
+}
+
 function renderBlock(block){
   const items = block.items.map(it => {
     const name = it.equip ? esc(it.equip) : '<span style="color:#9aa3ad">—</span>';
     const commBadge = it.comm
-      ? '<span class="comm-badge" title="№ коммутатора">№ ' + esc(it.comm) + '</span>'
-      : '';
+      ? '<span class="comm-badge" title="№ коммутатора">№ ' + esc(it.comm) + '</span>' : '';
     return '<div class="equip-row">' +
              '<div class="eq-name">' + name + '</div>' +
              '<div>' + commBadge + '</div>' +
            '</div>';
   }).join('');
+
+  const accessHtml = renderAccessInline(block.accessNew, block.accessOld, block.accessPlain);
+
   return '<div class="loc-block">' +
            '<div class="loc-title">' + esc(block.loc) + '</div>' +
            (items || '<div class="equip-row" style="color:#9aa3ad">Оборудование не указано</div>') +
+           '<div class="extra"><div class="lbl">Доступ к оборудованию</div>' + accessHtml + '</div>' +
          '</div>';
 }
 
-function renderAccess(label, value, kind){
+function renderAccessCard(label, value, kind){
   if (!value) return '';
-  const badge = kind === 'new'
-    ? '<span class="access-new">новый</span>'
-    : kind === 'old'
-      ? '<span class="access-old">старый</span>'
-      : '';
   return '<div class="extra"><div class="lbl">' + esc(label) + '</div>' +
-         badge + esc(value) + '</div>';
+         accessBadge(kind) + esc(value) + '</div>';
 }
 
 function render(list, query){
@@ -580,11 +547,19 @@ function render(list, query){
 
     const extra = [];
     if (rec.eth) extra.push('<div class="extra"><div class="lbl">Ящики Ethernet</div>' + esc(rec.eth) + '</div>');
-    if (rec.accessNew || rec.accessOld){
-      extra.push(renderAccess('Доступ к оборудованию', rec.accessNew, 'new'));
-      extra.push(renderAccess('Доступ к оборудованию', rec.accessOld, 'old'));
-    } else if (rec.accessPlain){
-      extra.push(renderAccess('Доступ к оборудованию', rec.accessPlain, 'plain'));
+
+    // Если у блоков нет доступа, но есть общий доступ адреса — показываем на карточке.
+    const blocksHaveAccess = rec.blocks.some(b => b.accessNew || b.accessOld || b.accessPlain);
+    if (!blocksHaveAccess){
+      if (rec.accessNew || rec.accessOld){
+        extra.push(renderAccessCard('Доступ к оборудованию', rec.accessNew, 'new'));
+        extra.push(renderAccessCard('Доступ к оборудованию', rec.accessOld, 'old'));
+      } else if (rec.accessPlain){
+        extra.push(renderAccessCard('Доступ к оборудованию', rec.accessPlain, 'plain'));
+      } else {
+        extra.push('<div class="extra"><div class="lbl">Доступ к оборудованию</div>' +
+                   '<span class="access-unknown">Доступ неизвестен</span></div>');
+      }
     }
 
     const demoBadge = rec.demounted
@@ -603,13 +578,12 @@ function doSearch(){
   const q = $q.value;
   render(search(q), q);
 }
-
 $btn.addEventListener('click', doSearch);
 $q.addEventListener('input', doSearch);
 $q.addEventListener('keydown', e => { if(e.key === 'Enter') doSearch(); });
 
 /* ============================================================
-   МОДАЛЬНОЕ ОКНО «ВНЕСТИ ИЗМЕНЕНИЯ»
+   МОДАЛЬНОЕ ОКНО
    ============================================================ */
 const $backdrop = document.getElementById('modal-backdrop');
 const $form     = document.getElementById('edit-form');
@@ -620,24 +594,19 @@ const $formMsg  = document.getElementById('form-msg');
 
 function openModal(){
   $backdrop.classList.add('open');
-  $formMsg.className = 'form-msg';
-  $formMsg.textContent = '';
-  const q = $q.value.trim();
-  if (q && !document.getElementById('f-addr').value) {
-    document.getElementById('f-addr').value = q;
-  }
+  $formMsg.className='form-msg'; $formMsg.textContent='';
+  const q=$q.value.trim();
+  if(q && !document.getElementById('f-addr').value) document.getElementById('f-addr').value=q;
   document.getElementById('f-addr').focus();
 }
 function closeModal(){ $backdrop.classList.remove('open'); }
-
 $btnEdit.addEventListener('click', openModal);
 $btnCancel.addEventListener('click', closeModal);
-$backdrop.addEventListener('click', e => { if (e.target === $backdrop) closeModal(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+$backdrop.addEventListener('click', e=>{ if(e.target===$backdrop) closeModal(); });
+document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeModal(); });
 
-$form.addEventListener('submit', async (e) => {
+$form.addEventListener('submit', async (e)=>{
   e.preventDefault();
-
   const data = {
     addr:    document.getElementById('f-addr').value.trim(),
     loc:     document.getElementById('f-loc').value.trim(),
@@ -648,68 +617,46 @@ $form.addEventListener('submit', async (e) => {
     access:  document.getElementById('f-access').value.trim(),
     comment: document.getElementById('f-comment').value.trim(),
   };
+  if (!data.addr){ showFormMsg('err','Укажите адрес.'); return; }
+  const hasOther = data.loc||data.tv||data.sw||data.comm||data.box||data.access||data.comment;
+  if (!hasOther){ showFormMsg('err','Заполните хотя бы одно поле, кроме адреса.'); return; }
 
-  if (!data.addr){
-    showFormMsg('err', 'Укажите адрес.');
-    return;
-  }
-
-  const hasOther = data.loc || data.tv || data.sw || data.comm ||
-                   data.box || data.access || data.comment;
-  if (!hasOther){
-    showFormMsg('err', 'Заполните хотя бы одно поле, кроме адреса.');
-    return;
-  }
-
-  const lines = ['📩 <b>Новая заявка на изменение</b>', ''];
+  const lines=['📩 <b>Новая заявка на изменение</b>',''];
   lines.push('🏠 <b>Адрес:</b> ' + tg(data.addr));
-  if (data.loc) lines.push('📍 <b>Расположение:</b> ' + tg(data.loc));
-  if (data.tv) lines.push('📺 <b>ТВ:</b> ' + tg(data.tv));
-  if (data.sw || data.comm){
-    let swLine = '🔀 <b>Коммутатор:</b> ' + tg(data.sw || '—');
-    if (data.comm) swLine += '  <b>(№ ' + tg(data.comm) + ')</b>';
+  if(data.loc) lines.push('📍 <b>Расположение:</b> ' + tg(data.loc));
+  if(data.tv)  lines.push('📺 <b>ТВ:</b> ' + tg(data.tv));
+  if(data.sw||data.comm){
+    let swLine='🔀 <b>Коммутатор:</b> ' + tg(data.sw||'—');
+    if(data.comm) swLine += '  <b>(№ ' + tg(data.comm) + ')</b>';
     lines.push(swLine);
   }
-  if (data.box) lines.push('📦 <b>Ящики Ethernet:</b> ' + tg(data.box));
-  if (data.access) lines.push('🔑 <b>Доступ:</b> ' + tg(data.access));
-  if (data.comment) lines.push('💬 <b>Комментарий:</b> ' + tg(data.comment));
+  if(data.box) lines.push('📦 <b>Ящики Ethernet:</b> ' + tg(data.box));
+  if(data.access) lines.push('🔑 <b>Доступ:</b> ' + tg(data.access));
+  if(data.comment) lines.push('💬 <b>Комментарий:</b> ' + tg(data.comment));
   lines.push('', '🕒 ' + new Date().toLocaleString('ru-RU'));
 
-  const text = lines.join('\n');
-
-  $btnSend.disabled = true;
-  $btnSend.textContent = 'Отправка…';
-  showFormMsg('ok', 'Отправляем…');
-
+  $btnSend.disabled=true; $btnSend.textContent='Отправка…';
+  showFormMsg('ok','Отправляем…');
   try {
     const res = await fetch(TG_PROXY_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text }),
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ text: lines.join('\n') }),
     });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok || json.ok === false){
-      throw new Error(json.error || ('HTTP ' + res.status));
-    }
-    showFormMsg('ok', '✅ Заявка отправлена! Спасибо.');
+    const json = await res.json().catch(()=>({}));
+    if (!res.ok || json.ok===false) throw new Error(json.error||('HTTP '+res.status));
+    showFormMsg('ok','✅ Заявка отправлена! Спасибо.');
     $form.reset();
     setTimeout(closeModal, 1800);
-  } catch (err) {
+  } catch(err){
     console.error(err);
-    showFormMsg('err', '❌ Не удалось отправить: ' + (err.message || err));
+    showFormMsg('err','❌ Не удалось отправить: ' + (err.message||err));
   } finally {
-    $btnSend.disabled = false;
-    $btnSend.textContent = 'Отправить';
+    $btnSend.disabled=false; $btnSend.textContent='Отправить';
   }
 });
 
-function showFormMsg(type, text){
-  $formMsg.className = 'form-msg ' + type;
-  $formMsg.textContent = text;
-}
-function tg(s){
-  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-}
+function showFormMsg(type,text){ $formMsg.className='form-msg '+type; $formMsg.textContent=text; }
+function tg(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 </script>
 </body>
 </html>
