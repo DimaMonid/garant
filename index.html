@@ -319,9 +319,36 @@ function detectColumns(rows){
 }
 
 /* ============================================================
+   ДОСТУП: нормализация и объединение «одного и того же» доступа
+   ============================================================ */
+function normAccessText(s){
+  return String(s || '')
+    .toLowerCase()
+    .replace(/ё/g, 'е')
+    .replace(/\s+/g, ' ')
+    .replace(/[.,;:]/g, ' ')
+    .trim();
+}
+function isSameAccess(a, b){
+  const na = normAccessText(a);
+  const nb = normAccessText(b);
+  if (!na || !nb) return false;
+  if (na === nb) return true;
+  if (na.includes(nb) || nb.includes(na)) return true;
+  return false;
+}
+function uniqAccesses(list){
+  const out = [];
+  for (const v of list){
+    if (!v) continue;
+    const exists = out.some(x => isSameAccess(x, v));
+    if (!exists) out.push(v);
+  }
+  return out;
+}
+
+/* ============================================================
    ДОСТУП: привязка к блокам + наследование общего доступа адреса
-   ИСПРАВЛЕНИЕ: доступ привязывается к «текущему активному блоку»
-   (currentBlock), а не только к блоку, созданному в этой строке.
    ============================================================ */
 function ensureBlock(rec, loc){
   let b = rec.blocks.find(x => x.loc === loc);
@@ -339,24 +366,25 @@ function pushUnique(arr, v){
 }
 
 function finalizeAccessForRecord(rec){
-  // собрать все уникальные значения доступа по адресу (все виды)
-  const allNew=[], allOld=[], allPlain=[];
+  // собрать все значения доступа по адресу (все виды)
+  const rawNew=[], rawOld=[], rawPlain=[];
   for (const b of rec.blocks){
-    for (const v of b.accessNewParts) pushUnique(allNew, v);
-    for (const v of b.accessOldParts) pushUnique(allOld, v);
-    for (const v of b.accessPlainParts) pushUnique(allPlain, v);
+    for (const v of b.accessNewParts)   rawNew.push(v);
+    for (const v of b.accessOldParts)   rawOld.push(v);
+    for (const v of b.accessPlainParts) rawPlain.push(v);
   }
-  for (const v of rec.accessNewParts) pushUnique(allNew, v);
-  for (const v of rec.accessOldParts) pushUnique(allOld, v);
-  for (const v of rec.accessPlainParts) pushUnique(allPlain, v);
+  for (const v of rec.accessNewParts)   rawNew.push(v);
+  for (const v of rec.accessOldParts)   rawOld.push(v);
+  for (const v of rec.accessPlainParts) rawPlain.push(v);
 
-  const totalUnique = allNew.length + allOld.length + allPlain.length;
+  // Семантически уникальные доступы (new + old + plain вместе)
+  const allTexts = uniqAccesses([...rawNew, ...rawOld, ...rawPlain]);
 
   // Один уникальный доступ на адрес -> применяем ко всем блокам
-  if (totalUnique === 1){
-    const commonNew   = allNew[0]   || '';
-    const commonOld   = allOld[0]   || '';
-    const commonPlain = allPlain[0] || '';
+  if (allTexts.length === 1){
+    const commonNew   = rawNew.length   ? rawNew[0]   : '';
+    const commonOld   = rawOld.length   ? rawOld[0]   : '';
+    const commonPlain = !commonNew && !commonOld ? (rawPlain[0] || '') : '';
     for (const b of rec.blocks){
       b.accessNew   = commonNew;
       b.accessOld   = commonOld;
@@ -368,15 +396,15 @@ function finalizeAccessForRecord(rec){
     return;
   }
 
-  // Несколько доступов или ноль -> каждый блок сам по себе
+  // Несколько разных доступов или ноль -> каждый блок сам по себе
   for (const b of rec.blocks){
-    b.accessNew   = b.accessNewParts.join('; ');
-    b.accessOld   = b.accessOldParts.join('; ');
-    b.accessPlain = b.accessPlainParts.join('; ');
+    b.accessNew   = uniqAccesses(b.accessNewParts).join('; ');
+    b.accessOld   = uniqAccesses(b.accessOldParts).join('; ');
+    b.accessPlain = uniqAccesses(b.accessPlainParts).join('; ');
   }
-  rec.accessNew   = rec.accessNewParts.join('; ');
-  rec.accessOld   = rec.accessOldParts.join('; ');
-  rec.accessPlain = rec.accessPlainParts.join('; ');
+  rec.accessNew   = uniqAccesses(rec.accessNewParts).join('; ');
+  rec.accessOld   = uniqAccesses(rec.accessOldParts).join('; ');
+  rec.accessPlain = uniqAccesses(rec.accessPlainParts).join('; ');
 }
 
 function extractSheet(name, ws){
@@ -388,7 +416,7 @@ function extractSheet(name, ws){
   const out = [];
   let current = null;
   let currentLoc = '';
-  let currentBlock = null;   // ← активный блок для записи доступа
+  let currentBlock = null;
 
   const get = (row, idx) => (idx >= 0 && idx < row.length) ? String(row[idx] ?? '').trim() : '';
 
@@ -424,17 +452,14 @@ function extractSheet(name, ws){
     if (loc) currentLoc = loc;
     const targetLoc = loc || currentLoc;
 
-    // Определяем/создаём активный блок
     if (equip || comm){
       currentBlock = addEquip(current, targetLoc || 'Расположение не указано', equip, comm);
     } else if (targetLoc){
       currentBlock = ensureBlock(current, targetLoc);
     } else {
-      // строка без расположения и оборудования — доступ всё равно нужно куда-то положить
       currentBlock = null;
     }
 
-    // Доступ: в активный блок, если он есть, иначе в общий доступ адреса
     if (currentBlock){
       if (accessNew)   pushUnique(currentBlock.accessNewParts,   accessNew);
       if (accessOld)   pushUnique(currentBlock.accessOldParts,   accessOld);
