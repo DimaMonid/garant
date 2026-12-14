@@ -320,6 +320,8 @@ function detectColumns(rows){
 
 /* ============================================================
    ДОСТУП: привязка к блокам + наследование общего доступа адреса
+   ИСПРАВЛЕНИЕ: доступ привязывается к «текущему активному блоку»
+   (currentBlock), а не только к блоку, созданному в этой строке.
    ============================================================ */
 function ensureBlock(rec, loc){
   let b = rec.blocks.find(x => x.loc === loc);
@@ -336,11 +338,6 @@ function pushUnique(arr, v){
   if (v && !arr.includes(v)) arr.push(v);
 }
 
-/* Привести блоки адреса к единой логике:
-   - считаем, сколько уникальных доступов есть у адреса (по всем блокам + общим)
-   - если уникальный доступ один — применяем его ко всем блокам
-   - если доступов несколько — у блоков без своего доступа ставим «нет» (unknown)
-   - если доступов нет вообще — «нет» (unknown) везде */
 function finalizeAccessForRecord(rec){
   // собрать все уникальные значения доступа по адресу (все виды)
   const allNew=[], allOld=[], allPlain=[];
@@ -389,7 +386,10 @@ function extractSheet(name, ws){
   if (c.colAddr < 0) return [];
 
   const out = [];
-  let current = null, currentLoc = '';
+  let current = null;
+  let currentLoc = '';
+  let currentBlock = null;   // ← активный блок для записи доступа
+
   const get = (row, idx) => (idx >= 0 && idx < row.length) ? String(row[idx] ?? '').trim() : '';
 
   for (let i = c.headerIdx + 1; i < rows.length; i++){
@@ -417,24 +417,28 @@ function extractSheet(name, ws){
       };
       out.push(current);
       currentLoc = '';
+      currentBlock = null;
     }
     if (!current) continue;
 
     if (loc) currentLoc = loc;
     const targetLoc = loc || currentLoc;
 
-    let block = null;
+    // Определяем/создаём активный блок
     if (equip || comm){
-      block = addEquip(current, targetLoc || 'Расположение не указано', equip, comm);
+      currentBlock = addEquip(current, targetLoc || 'Расположение не указано', equip, comm);
     } else if (targetLoc){
-      block = ensureBlock(current, targetLoc);
+      currentBlock = ensureBlock(current, targetLoc);
+    } else {
+      // строка без расположения и оборудования — доступ всё равно нужно куда-то положить
+      currentBlock = null;
     }
 
-    // Доступ пишем в блок (если он есть в этой строке) ИЛИ в общий адрес
-    if (block){
-      if (accessNew)   pushUnique(block.accessNewParts,   accessNew);
-      if (accessOld)   pushUnique(block.accessOldParts,   accessOld);
-      if (accessPlain) pushUnique(block.accessPlainParts, accessPlain);
+    // Доступ: в активный блок, если он есть, иначе в общий доступ адреса
+    if (currentBlock){
+      if (accessNew)   pushUnique(currentBlock.accessNewParts,   accessNew);
+      if (accessOld)   pushUnique(currentBlock.accessOldParts,   accessOld);
+      if (accessPlain) pushUnique(currentBlock.accessPlainParts, accessPlain);
     } else {
       if (accessNew)   pushUnique(current.accessNewParts,   accessNew);
       if (accessOld)   pushUnique(current.accessOldParts,   accessOld);
@@ -444,7 +448,6 @@ function extractSheet(name, ws){
     if (eth) pushUnique(current.ethParts, eth);
   }
 
-  // Финальная нормализация доступа по каждому адресу
   for (const rec of out) finalizeAccessForRecord(rec);
 
   return out.map(r => {
@@ -578,7 +581,6 @@ function render(list, query){
     const extra = [];
     if (rec.eth) extra.push('<div class="extra"><div class="lbl">Ящики Ethernet</div>' + esc(rec.eth) + '</div>');
 
-    // Общий доступ на карточке показываем, только если у блоков нет своего
     const blocksHaveAccess = rec.blocks.some(b => b.accessNew || b.accessOld || b.accessPlain);
     if (!blocksHaveAccess){
       if (rec.accessNew || rec.accessOld){
